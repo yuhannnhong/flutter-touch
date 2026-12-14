@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Flutter Touch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#58ff99;font:13px Menlo,Consolas,monospace}
+main{height:100vh;height:100dvh;display:grid;grid-template-rows:44px minmax(0,1fr) 32%;padding:env(safe-area-inset-top) 4vw max(14px,env(safe-area-inset-bottom))}
+header,footer,h2{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{border-bottom:1px solid #184331;letter-spacing:1px}button{color:inherit;background:none;border:0;padding:10px 0;font:inherit}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none;mask-image:linear-gradient(transparent,#000 6%,#000 93%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 6%,#000 93%,transparent)}
+section{border:1.5px solid white;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:0 13px}
+h2{font-size:12px;letter-spacing:1px;color:white;margin:0;padding:10px 0;border-bottom:1px solid #37463d}
+#out{overflow:hidden;line-height:1.8;font-size:clamp(10px,3.1vw,14px);padding-top:5px;white-space:pre}
+footer{color:#95bba5;font-size:11px;padding:8px 0}
+@media(max-height:520px){main{grid-template-rows:30px 1fr 36%;padding-bottom:4px}h2,footer{padding:2px 0}}
+</style>
+<main><header><b>∿ FLUTTER / TOUCH</b><button id="toggle">Ⅱ 暫停輪播</button></header>
+<canvas aria-label="滑動代碼，讓字元散開再吸回原位"></canvas>
+<section><h2>SIMULATED LOG <span id="state">● READY</span></h2><div id="out" role="log"></div><footer><span>滑動上方代碼 ↕</span><span id="mode">離線試玩</span></footer></section></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),out=$('#out'),state=$('#state'),mode=$('#mode'),live=location.origin==='http://127.0.0.1:8765';
+if(live)mode.textContent='本機模式';
+const profile = {sender:'User', receiver:'Agent', channel:'local'};
+const source=`// flutter / heartbeat.ts
+const channel = "${profile.channel}";
+const sender = "${profile.sender}";
+const receiver = "${profile.receiver}";
+
+async function heartbeat() {
+  const pulse = await listen({
+    channel, sender, receiver
+  });
+  if (!pulse) return;
+  await resonate(pulse);
+}
+
+function resonate(touch) {
+  const { x, y } = touch;
+  const radius = 96;
+  for (const glyph of stream) {
+    const d = glyph.dist(x, y);
+    if (d > radius) continue;
+    glyph.release(1 - d/radius);
+  }
+}
+
+// restore the moving field
+function restore(dt) {
+  for (const glyph of stream) {
+    glyph.pullToOrigin(dt);
+    glyph.draw();
+  }
+}
+
+const phase = Math.PI * 2;
+const signal = wave(phase);
+while (channel.active) {
+  await heartbeat();
+  await sleep(800);
+}
+`.split('\n');
+let w,h,line,step,base=0,offset=0,particles=new Map(),prev=performance.now(),active=false,last=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const toggle=$('#toggle');
+function label(){toggle.textContent=paused?'▶ 繼續輪播':'Ⅱ 暫停輪播'}
+toggle.onclick=()=>{paused=!paused;label()};label();
+function resize(){
+ w=c.clientWidth;h=c.clientHeight;const d=Math.min(devicePixelRatio,3),size=Math.min(20,w/22);
+ c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0);g.font=size+'px Menlo,Consolas,monospace';line=size*1.62;step=g.measureText('M').width;
+}
+resize();new ResizeObserver(resize).observe(c);
+function log(tag,msg){
+ const row=document.createElement('div');row.textContent=new Date().toTimeString().slice(0,8)+'  '+tag.padEnd(6)+msg;
+ row.style.color=tag==='ERROR'?'#fff':'#57ff93';out.append(row);if(out.children.length>60)out.firstChild.remove();out.scrollTop=out.scrollHeight;
+}
+log('BOOT','flutter / v0.2');log('LINK',`${profile.sender} → ${profile.receiver}`);log('OK','stream ready');
+function field(fn){
+ for(let i=-4;i<h/line+5;i++){
+  const n=base+i,s=source[(n%source.length+source.length)%source.length],y=(i+1)*line-offset;
+  if(!fn){g.fillStyle='#287551';g.fillText(String((n%source.length+source.length)%source.length+1).padStart(2,'0'),0,y)}
+  let x=step*3.6;
+  for(let j=0;j<s.length;j++){
+   let ch=s[j],key=n+':'+j,p=particles.get(key);
+   if(ch!==' '){
+    if(fn)fn(x,y,key,p);
+    else{g.fillStyle=p?'#bcffd3':s.startsWith('//')?'#39b96c':'#4aff87';g.fillText(ch,x+(p?.x||0),y+(p?.y||0))}
+   }
+   x+=ch.charCodeAt(0)>255?step*1.8:step;
+  }
+ }
+}
+function frame(t){
+ const dt=Math.min(.035,(t-prev)/1000);prev=t;
+ if(!paused){offset+=dt*12;if(offset>=line){offset-=line;base++}}
+ for(const [k,p] of particles){
+  const decay=Math.exp(-9*dt);
+  for(const a of ['x','y']){let v='v'+a,b=p[v]+9*p[a];p[a]=(p[a]+b*dt)*decay;p[v]=(p[v]-9*b*dt)*decay}
+  if(Math.hypot(p.x,p.y)<.35&&Math.hypot(p.vx,p.vy)<3)particles.delete(k)
+ }
+ g.clearRect(0,0,w,h);field();
+ if(active&&!particles.size&&t-last>850){
+  active=false;state.textContent='● READY';log('OK','stream restored');
+  if(live){mode.textContent='送出中';fetch('/touch',{method:'POST',headers:{'X-Flutter':'1'}}).then(r=>mode.textContent=r.ok?'已存入本機':'未送達').catch(()=>mode.textContent='未送達')}
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+let point=null,reported=-Infinity;
+function brush(e){
+ const rect=c.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,dx=x-(point?.x??x),dy=y-(point?.y??y),len=Math.hypot(dx,dy);
+ if(point&&len<2)return;
+ field((a,b,key,p)=>{
+  const u=len?Math.max(0,Math.min(1,((a-x)*dx+(b-y)*dy)/(len*len)+1)):1;
+  const X=a-x+dx*(1-u),Y=b-y+dy*(1-u),r=Math.hypot(X,Y),f=1-r/96;
+  if(f<=0)return;
+  const kick=(z,d)=>f*(z/(r+6)*42+Math.max(-32,Math.min(32,d*2))+Math.random()*52-26);
+  particles.set(key,{x:kick(X,dx),y:kick(Y,dy),vx:dx*4*f,vy:dy*4*f})
+ });
+ point={x,y,id:e.pointerId};last=performance.now();
+ if(!active||last-reported>240){log('ERROR','touch '+Math.round(x)+','+Math.round(y));reported=last}
+ active=true;state.textContent='◌ ERROR'
+}
+c.onpointerdown=e=>{if(!point){c.setPointerCapture(e.pointerId);brush(e)}};
+c.onpointermove=e=>{if(point?.id===e.pointerId)brush(e)};
+c.onlostpointercapture=c.onpointerup=c.onpointercancel=e=>{if(point?.id===e.pointerId)point=null};
+</script></html>
