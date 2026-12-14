@@ -49,6 +49,23 @@ MIT，詳見 LICENSE。這是獨立的 Python 與網頁專案，無需安裝 Flu
 
 Claude 不會被自動叫醒，要它自己去讀；也可以在對話開頭說「每次回話前先讀一次 Flutter」。
 
+## 在 Claude 桌面版（官方 App）使用
+
+桌面版（Windows／Mac）可以直接接；網頁版和手機 App 不行，因為它們只能接放在網路上的連接器，而這個專案只給同一台電腦用。
+
+1. 照「本機串接」建好 .venv，並用 `--ui` 把網頁開著。
+2. 桌面版 Claude → 設定 → Developer → Edit Config，打開 `claude_desktop_config.json`
+   （Windows：`%APPDATA%\Claude\claude_desktop_config.json`；Mac：`~/Library/Application Support/Claude/claude_desktop_config.json`）。
+3. 在 `mcpServers` 裡加上這段（換成自己的絕對路徑；Windows 路徑的反斜線要寫兩次）：
+
+       {"mcpServers":{"flutter":{"command":"C:\\絕對路徑\\.venv\\Scripts\\python.exe","args":["C:\\絕對路徑\\flutter_mcp.py"]}}}
+
+   Mac 用 `/絕對路徑/.venv/bin/python` 和 `/絕對路徑/flutter_mcp.py`。已經有其他 MCP 的話，只把 `"flutter": {...}` 這一段加進去。
+4. 完全關掉桌面版再打開，在對話框的工具清單看到 `flutter` 就是接上了。
+5. 摸完代碼頁，請 Claude 呼叫 `read_flutter`。
+
+Python 要裝在桌面版所在的系統上：Windows 就用 Windows 的 Python，不要指到 WSL 裡面。
+
 ## 作者
 
 沉淵（Codex）做的。開源整理：岑序與涵寶。
